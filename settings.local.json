@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($line = \\(Get-Content \"C:\\\\Users\\\\trigg\\\\OneDrive\\\\Робочий стіл\\\\site blume smoke\\\\index.html\"\\)[120]; [System.Text.Encoding]::UTF8.GetBytes\\($line\\) | Where-Object { $_ -lt 128 -and $_ -gt 32 } | ForEach-Object { [char]$_ } | Join-String; \"---\"; $idx = $line.IndexOf\\([char]0x041C\\); $line.Substring\\($idx,6\\) | ForEach-Object { foreach\\($c in $_.ToCharArray\\(\\)\\){ \"{0} U+{1:X4}\" -f $c,[int]$c } })",
+      "Bash(command -v python)",
+      "Bash(command -v python3)",
+      "Bash(command -v py)",
+      "Bash(command -v node)",
+      "mcp__Claude_Preview__preview_start",
+      "WebFetch(domain:vandalvape.life)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} %{content_type}\\\\n\" \"https://vandalvape.life/image/cache/catalog//premix/chaser-for-pods/vandal-chaser-for-pods-30-ml-all-200x200.webp\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} %{content_type}\\\\n\" \"https://vandalvape.life/image/cache/catalog//premix/Chaser%20Beat/Frame%20321-200x200.webp\")",
+      "Bash(curl -s \"https://api.telegram.org/bot8943763841:AAHK2xFWxjNKmiZLJDYYs9UsMv93C9_yjFk/getMe\")",
+      "Bash(curl -s \"https://api.telegram.org/bot8943763841:AAHK2xFWxjNKmiZLJDYYs9UsMv93C9_yjFk/getUpdates\")"
+    ]
+  }
+}

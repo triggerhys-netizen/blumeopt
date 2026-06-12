@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blume Smoke — Оптові поставки рідин Chaser по Україні</title>
+
+  <!-- React + ReactDOM (UMD) та Babel для JSX прямо в браузері -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- EmailJS — надсилання справжніх листів із кодом підтвердження з браузера -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+  <!-- Шрифти -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Unbounded:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // Налаштування Tailwind: фірмові кольори та шрифти Blume Smoke
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'system-ui', 'sans-serif'],
+            display: ['Unbounded', 'sans-serif'],
+          },
+          colors: {
+            ink: '#0a0710',       // майже чорний фон
+            ink2: '#120c1c',
+            violetx: '#7c3aed',
+            pinkx: '#ec4899',
+            amberx: '#f59e0b',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root { color-scheme: dark; }
+    html, body { background: #0a0710; }
+
+    /* Димний градієнтний фон з повільним рухом */
+    .smoke-bg {
+      background:
+        radial-gradient(60% 50% at 15% 10%, rgba(124,58,237,0.25), transparent 60%),
+        radial-gradient(50% 45% at 85% 15%, rgba(236,72,153,0.20), transparent 60%),
+        radial-gradient(55% 55% at 70% 90%, rgba(245,158,11,0.16), transparent 60%),
+        #0a0710;
+    }
+
+    /* Glassmorphism-картка */
+    .glass {
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.09);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .glass-strong {
+      background: rgba(18,12,28,0.85);
+      border: 1px solid rgba(255,255,255,0.10);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    /* Градієнтний текст-акцент */
+    .grad-text {
+      background: linear-gradient(100deg, #a78bfa 0%, #ec4899 45%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .grad-btn {
+      background: linear-gradient(100deg, #7c3aed 0%, #ec4899 55%, #f59e0b 120%);
+    }
+
+    /* Плавна поява */
+    @keyframes floatUp { from { opacity:0; transform: translateY(18px);} to {opacity:1; transform:none;} }
+    .rise { animation: floatUp .55s cubic-bezier(.2,.7,.2,1) both; }
+
+    @keyframes glowPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(236,72,153,0.0); }
+      50% { box-shadow: 0 0 38px -6px rgba(236,72,153,0.35); }
+    }
+
+    /* Картка товару: підняття при наведенні */
+    .product-card { transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
+    .product-card:hover { transform: translateY(-6px); box-shadow: 0 24px 50px -20px rgba(124,58,237,0.55); }
+
+    /* "Пляшка" — візуал товару з градієнтом */
+    .bottle {
+      background:
+        radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,0.18), transparent 45%),
+        linear-gradient(160deg, var(--c1), var(--c2));
+    }
+
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #0a0710; }
+    ::-webkit-scrollbar-thumb { background: #2a1f3d; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b2c57; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="font-sans text-white antialiased">
+  <div id="root"></div>
+
+  <!-- =================== ДОДАТОК REACT =================== -->
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useMemo, useRef, createContext, useContext } = React;
+
+    /* ============================================================
+       1. КОНСТАНТИ ТА ДОВІДНИКИ
+    ============================================================ */
+
+    // Групи смаків (для фільтрів і карток)
+    const FLAVOR_GROUPS = [
+      'Ягідні', 'Фруктові', 'Цитрусові', 'З холодком', "М'ята/ментол",
+      'Напої', 'Десертні', 'Енергетик', 'Жуйка', "Трав'яні", 'Цукерки',
+    ];
+    const VOLUMES = ['10 мл', '15 мл', '30 мл'];
+    const NICOTINES = ['50 мг', '65 мг'];
+
+    // Пара кольорів градієнта для "пляшки" залежно від групи смаку
+    const GROUP_COLORS = {
+      'Ягідні':      ['#db2777', '#7c3aed'],
+      'Фруктові':    ['#f59e0b', '#ec4899'],
+      'Цитрусові':   ['#f59e0b', '#84cc16'],
+      'З холодком':  ['#06b6d4', '#3b82f6'],
+      "М'ята/ментол":['#10b981', '#06b6d4'],
+      'Напої':       ['#8b5cf6', '#ec4899'],
+      'Десертні':    ['#d97706', '#b45309'],
+      'Енергетик':   ['#22c55e', '#eab308'],
+      'Жуйка':       ['#ec4899', '#8b5cf6'],
+      "Трав'яні":    ['#16a34a', '#65a30d'],
+      'Цукерки':     ['#f472b6', '#a855f7'],
+    };
+
+    // Адмін-доступ. Вхід прихований: відкривається лише за адресою з #admin
+    // (напр. index.html#admin) — на сайті кнопки «Адмін» немає.
+    // У реальному проєкті перевірку паролю слід робити на сервері!
+    const ADMIN_LOGIN = 'blume';
+    const ADMIN_PASSWORD = 'Bs7#kQ9m$Vault2026';
+
+    // Мінімальна сума оптового замовлення (₴)
+    const MIN_ORDER = 4500;
+
+    /* ============================================================
+       1b. EMAILJS — надсилання справжнього коду підтвердження на email
+       ──────────────────────────────────────────────────────────
+       ЯК НАЛАШТУВАТИ (один раз, безкоштовно):
+       1) Зареєструйтесь на https://www.emailjs.com
+       2) Email Services → Add Service (напр. Gmail) → скопіюйте Service ID
+       3) Email Templates → Create Template:
+            • поле "To Email" поставте:  {{email}}
+            • у тексті листа вставте код:  {{passcode}}
+          → скопіюйте Template ID
+       4) Account → General → скопіюйте Public Key
+       5) Вставте три значення нижче замість 'ВАШ_...'.
+       Поки ключі не вставлені — сайт працює як прототип
+       (код показується у спливаючому повідомленні на екрані).
+    ============================================================ */
+    const EMAILJS_CONFIG = {
+      publicKey:  'ВАШ_PUBLIC_KEY',
+      serviceId:  'ВАШ_SERVICE_ID',
+      templateId: 'ВАШ_TEMPLATE_ID',
+    };
+
+    // Чи всі ключі реально заповнені?
+    const EMAILJS_READY = Object.values(EMAILJS_CONFIG).every((v) => v && !v.startsWith('ВАШ_'));
+
+    // Ініціалізуємо EmailJS, якщо налаштовано
+    if (EMAILJS_READY && window.emailjs) {
+      try { window.emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey }); } catch (e) {}
+    }
+
+    // Надіслати код на пошту. Повертає { ok, fallbackCode? }
+    async function sendCodeEmail(email, code) {
+      if (!EMAILJS_READY || !window.emailjs) {
+        // Прототип: пошта не налаштована — повертаємо код для показу на екрані
+        return { ok: false, fallbackCode: code };
+      }
+      try {
+        await window.emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+          email,                 // → поле "To Email" у шаблоні: {{email}}
+          to_email: email,       // запасна назва змінної
+          passcode: code,        // → у тексті листа: {{passcode}}
+          code,                  // запасна назва змінної
+          brand: 'Blume Smoke',
+        });
+        return { ok: true };
+      } catch (e) {
+        console.error('EmailJS send error:', e);
+        return { ok: false, error: e };
+      }
+    }
+
+    /* ── Сповіщення адміну про нове замовлення на email (НЕОБОВ'ЯЗКОВО) ──
+       Працює, лише якщо:
+       1) налаштовано EMAILJS_CONFIG (вище),
+       2) вказано ADMIN_EMAIL (пошта адміна),
+       3) створено окремий шаблон EmailJS для замовлень із полями
+          {{to_email}}, {{subject}}, {{message}} і вписано його ID нижче.
+       Якщо не налаштовано — замовлення все одно зберігається й показується
+       в адмін-панелі (вкладка «Замовлення») з позначкою «Нове». */
+    const ADMIN_EMAIL = '';                              // напр. 'owner@gmail.com'
+    const ADMIN_ORDER_TEMPLATE_ID = 'ВАШ_ORDER_TEMPLATE_ID';
+
+    // Текстове представлення замовлення (для листа / логів)
+    function formatOrder(o) {
+      const c = o.customer || {};
+      const lines = (o.items || []).map((i) =>
+        '• ' + i.name + (i.flavor ? ' — ' + i.flavor : '') + ' × ' + i.qty +
+        (i.price ? ' = ' + (i.price * i.qty) + ' ₴' : '')).join('\n');
+      return [
+        'НОВЕ ЗАМОВЛЕННЯ ' + o.id,
+        o.datetime || o.date,
+        '',
+        'ПІБ: ' + [c.lastName, c.firstName, c.middleName].filter(Boolean).join(' '),
+        'Місто: ' + (c.city || '') + ', обл. ' + (c.region || ''),
+        'Нова Пошта: ' + (c.np || ''),
+        'Телефон: ' + (c.phone || ''),
+        'Telegram: ' + (c.telegram || '—'),
+        'Оплата: ' + (o.payment || ''),
+        'Акаунт: ' + (o.email || ''),
+        '',
+        'Товари:',
+        lines,
+        '',
+        'РАЗОМ: ' + o.total + ' ₴',
+      ].join('\n');
+    }
+
+    async function sendOrderEmail(order) {
+      if (!EMAILJS_READY || !window.emailjs || !ADMIN_EMAIL || ADMIN_ORDER_TEMPLATE_ID.startsWith('ВАШ_')) {
+        return { ok: false };
+      }
+      try {
+        await window.emailjs.send(EMAILJS_CONFIG.serviceId, ADMIN_ORDER_TEMPLATE_ID, {
+          to_email: ADMIN_EMAIL,
+          email: ADMIN_EMAIL,
+          subject: 'Нове замовлення ' + order.id,
+          message: formatOrder(order),
+        });
+        return { ok: true };
+      } catch (e) {
+        console.error('EmailJS order-notify error:', e);
+        return { ok: false, error: e };
+      }
+    }
+
+    /* ============================================================
+       2. ПОЧАТКОВІ ДАНІ ТОВАРІВ (лінійка Chaser, БЕЗ цін)
+          price: null  →  ціну виставляє адмін у адмінці
+    ============================================================ */
+    // Базовий хост зображень (фото беруться напряму з каталогу-джерела)
+    const IMG = 'https://vandalvape.life/image/cache/catalog/';
+
+    function seedProducts() {
+      let id = 1;
+      // p() створює лінійку. Кожна лінійка має масив flavors (смаки для вибору).
+      const p = (data) => ({ id: id++, price: null, isNew: false, flavors: [], newFlavors: [], ...data });
+
+      return [
+        p({ name: 'Chaser ForPods 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Фруктові', rating: 4.7,
+            line: 'ForPods',
+            image: IMG + '/premix/chaser-for-pods/vandal-chaser-for-pods-30-ml-all-200x200.webp',
+            description: 'Збалансований фруктовий мікс із насиченим парком — флагман лінійки для POD-систем. Мʼякий тяг і яскравий смак. Понад 40 смаків на вибір.',
+            flavors: ['Кавун','Банан','Виноград','Вишня','Вишня Ментол','Голуба малина','Ківі','Полуниця','Лимон','Мʼята','Персик','Смородина Ментол','Чорниця Ментол','Ягоди','Диня','Кавун Ментол','Гранат','Жовта Малина','Жовта Черешня','Жовтий Драгонфрут','Кактус','Лічі','Черешня','Порічка','Абрикос','Кисла Чорниця','Крижана Малина','Обліпиха','Bali Triple Shot','Манго','Яблуко','Ананас','Мандарин','Тютюн','Груша','Лайм','Малина','Грейпфрут','Суниця','Яблуко Мʼята','Журавлина'] }),
+
+        p({ name: 'Chaser ForPods 10 мл', volume: '10 мл', nicotine: '50 мг', group: 'Фруктові', rating: 4.4,
+            line: 'ForPods',
+            image: IMG + 'premix/Chaser%20ForPods%20%2010/vandal-chaser-forpods-10-ml-all-200x200.webp',
+            description: 'Компактний формат улюбленого фруктового профілю ForPods. Ідеально, щоб спробувати смак або взяти в дорогу.',
+            flavors: ['Кавун','Виноград','Вишня','Полуниця','Лимон','Мʼята','Персик','Ягоди','Манго','Яблуко','Ананас','Малина','Чорниця Ментол','Ківі','Банан'] }),
+
+        p({ name: 'Chaser Black 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Ягідні', rating: 4.5,
+            line: 'Black',
+            image: IMG + 'premix/%20Chaser%20Black%2030ml/new/vandal-chaser-black-30-ml-all-200x200.webp',
+            description: 'Темні лісові ягоди з глибоким, майже винним післясмаком. Преміальна чорна серія з насиченими складними блендами.',
+            flavors: ['Bali','Bali Triple Shot','Blackcurrant Peach Apple','Energy Raspberry','Flirt','Strawberry Blueberry','Triple Raspberry','Energy Grape','Pink Lemonade','Lemon Mint','Blackberry Sour Raspberry','Bubblegum','Forest Mix','Kiwi Wild Strawberry','Triple Berry','Triple Sour Apple','Watermelon Lemon','Blueberry Gum','Sour Plum Lime','Blueberry Lemon','Cola Pomelo','Grape Blackberry','Sherbet','Apple Cactus Lime','Lemon Basil','Orange Berry Peach','Banana Apple','Peach Lemonade','Compote','Mojito','Blue Raz Apple','Watermelon Cherry','Strawberry Mint','Blackcurrant Rose','Jasmine Raz Tea','Multifruit'] }),
+
+        p({ name: 'Chaser Lux 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Десертні', rating: 4.5,
+            line: 'Lux',
+            image: IMG + '/premix/chaser-lux/vandal-vape-caser-lux-30-all-nabir-200x200.webp',
+            description: 'Складні гастро-бленди Chaser Lux: десерти, коктейлі та фруктові мікси преміального рівня. Розкішно й багатогранно.',
+            flavors: ['Blueberry Mint','Coconut Melon','Energetic','Grape Mint','Kiwi Passion fruit Guava','Peach Tea','Sangria','Sour Apple','Strawberry Cream','Tropic Punch','Turbo Mint','Vitamin','Watermelon Raspberry','Blueberry Raspberry','Blackberry Lemonade','Mango Nectar','Berry Needles','Ice Latte','Blackberry Jam On Toast','Currant Cherry','Lychee Passion','Blackcurrant Lemon Peach','Orangeade','Cherry Lemon','Berry Lemonade','Strawberry Dragonfruit','Cider Berry','Hibiscus Blue Raz','Juice Nectar','Raspberry Apple Lemonade','Blackberry Pink Guava','Peach Yogurt','Watermelon Lime','Sour Watermelon Candy','Kiwi Aloe Lime'] }),
+
+        p({ name: 'Chaser You&Me 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Напої', rating: 4.3,
+            line: 'You&Me',
+            image: IMG + 'premix/Chaser%20Ice%20Shot/izagal-200x200.webp',
+            description: 'Парна лінійка авторських коктейльних смаків — наче літній напій у бокалі. Соковито, ніжно та грайливо.',
+            flavors: ['Blossom','Electric Touch','Two Hearts'] }),
+
+        p({ name: 'Chaser My Mint 30 мл', volume: '30 мл', nicotine: '50 мг', group: "М'ята/ментол", rating: 4.8,
+            line: 'My Mint',
+            image: IMG + 'premix/Chaser%20My%20Mint/MyMiZahVV-200x200.webp',
+            description: 'Уся палітра мʼяти й ментолу: від ніжної солодкої до крижаної. Довгий холодний фініш. Найвищий рейтинг лінійки.',
+            flavors: ['Bilberry Mint','Bubble Mint','Cranberry Mint','Menthol','Peppermint','Sweet Mint','Spearmint','Cool Mint','Tangerine Mint','Kiwi Mint'] }),
+
+        p({ name: 'Chaser Mix 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Жуйка', rating: 4.6,
+            line: 'Mix',
+            image: IMG + 'premix/chaser%20mix30/chaser-all-200x200.webp',
+            description: 'Великий мікс смаків на будь-який настрій: напої, фрукти, жуйка та десерти. Найрізноманітніша лінійка Chaser.',
+            flavors: ['Guava Peach','Mint Basil','Blue Raspberry Lemonade','Watermelon Apple','Cola Classic','Blackberry Jam','Orbit','Strawberry Banana','Strawberry Grapes','Полуниця Квас','Вишня Кавун','Чорна Смородина Груша','Енергетик Вишня','Банановий Пунш','Вишневий Чай','Лічі Абрикос','Лимонний Йогурт','Груша Жасмин','Малина Ревінь','Fragolino','Mango Melon','Lemon Pie','Cherry Coconut','Смузі','Fanta','Ром Кола','Журавлина Кактус','Вишня Тютюн','Банан Алоє','Суниця Лимон'] }),
+
+        p({ name: 'Chaser Special Berry 30 мл', volume: '30 мл', nicotine: '50 мг', group: 'Ягідні', rating: 4.5,
+            line: 'Special Berry',
+            image: IMG + '/premix/Chaser%20Special%20Berry/Chaser%20Special%20berry.VV-200x200.webp',
+            description: 'Спеціальна ягідна серія: полуниця, малина, чорниця та складні ягідні бленди в ідеальному балансі.',
+            flavors: ['Fall Tea','Mystery One','Berry Needles','Bilberry Mint','Blackberry','Blueberry Lemon','Cherries','Cranberry Mint','Energy Cherry','Punch','Strawberry Jelly','Berry Candy'] }),
+
+        p({ name: 'Chaser Special Berry 15 мл', volume: '15 мл', nicotine: '50 мг', group: 'Ягідні', rating: 4.6,
+            line: 'Special Berry',
+            image: IMG + 'premix/Chaser%20Special%20Berry/Chaser%20Special%20Berry%2015%20%D0%BC%D0%BB/Chaser%20Special%20berry-VV-15-200x200.webp',
+            description: 'Той самий насичений ягідний бленд Special Berry у зручному обʼємі 15 мл.',
+            flavors: ['Fall Tea','Berry Needles','Blackberry','Blueberry Lemon','Cherries','Cranberry Mint','Energy Cherry','Punch','Strawberry Jelly','Berry Candy'] }),
+
+        p({ name: 'Chaser Beat 30 мл', volume: '30 мл', nicotine: '65 мг', group: 'Енергетик', rating: 4.3,
+            line: 'Beat', isNew: true,
+            image: IMG + '/premix/Chaser%20Beat/Frame%20321-200x200.webp',
+            description: 'Драйвова серія Beat із потужним ударом нікотину 65 мг. Яскраві енергетичні та крижані смаки для POD-систем.',
+            flavors: ['Arctic House','Bass Berry','Blue Ice Beat','Bubble Berry Tune','Cherry Pulse','Grape Cherry','Grape Techno','Hawaii Vibe','Ice Peach Flow'],
+            newFlavors: ['Hawaii Vibe','Ice Peach Flow'] }),
+      ];
+    }
+
+    /* ============================================================
+       3. "БАЗА ДАНИХ" на localStorage (зберігається між сесіями)
+          db.products / db.users / db.session
+    ============================================================ */
+    const DB = {
+      load(key, fallback) {
+        try {
+          const v = localStorage.getItem('blume_' + key);
+          return v ? JSON.parse(v) : fallback;
+        } catch { return fallback; }
+      },
+      save(key, value) {
+        localStorage.setItem('blume_' + key, JSON.stringify(value));
+      },
+    };
+
+    // Ініціалізація товарів один раз.
+    // Якщо в сховищі стара структура (без поля flavors) — пересіваємо,
+    // але зберігаємо вже виставлені адміном ціни за назвою товару.
+    function initProducts() {
+      const existing = DB.load('products', null);
+      const isFresh = existing && Array.isArray(existing) && existing.length
+        && existing.every((p) => Array.isArray(p.flavors));
+      if (isFresh) return existing;
+
+      const seeded = seedProducts();
+      if (existing && Array.isArray(existing)) {
+        // переносимо ціни зі старих даних за збігом назви
+        const priceByName = {};
+        existing.forEach((p) => { if (p.price != null) priceByName[p.name] = p.price; });
+        seeded.forEach((p) => { if (priceByName[p.name] != null) p.price = priceByName[p.name]; });
+      }
+      DB.save('products', seeded);
+      return seeded;
+    }
+
+    /* ============================================================
+       4. КОНТЕКСТ ДОДАТКУ (стан користувача, товари, кошик)
+    ============================================================ */
+    const AppCtx = createContext(null);
+    const useApp = () => useContext(AppCtx);
+
+    function AppProvider({ children }) {
+      const [products, setProducts] = useState(initProducts);
+      const [users, setUsers] = useState(() => DB.load('users', []));
+      const [session, setSession] = useState(() => DB.load('session', null)); // email активного юзера
+      const [adminMode, setAdminMode] = useState(false);
+      const [cart, setCart] = useState(() => DB.load('cart', [])); // [{id, flavor, qty}]
+      const [orders, setOrders] = useState(() => DB.load('orders', [])); // усі замовлення (для адміна)
+      const [toast, setToast] = useState(null);
+
+      // Збереження у "БД" при змінах
+      useEffect(() => DB.save('products', products), [products]);
+      useEffect(() => DB.save('users', users), [users]);
+      useEffect(() => DB.save('session', session), [session]);
+      useEffect(() => DB.save('cart', cart), [cart]);
+      useEffect(() => DB.save('orders', orders), [orders]);
+
+      // Поточний користувач (об'єкт)
+      const currentUser = useMemo(
+        () => users.find((u) => u.email === session && u.verified) || null,
+        [users, session]
+      );
+
+      // ── Toast-повідомлення ──
+      function notify(msg, type = 'info') {
+        setToast({ msg, type, id: Date.now() });
+        setTimeout(() => setToast((t) => (t && t.msg === msg ? null : t)), 3600);
+      }
+
+      // ── Кошик (позиція = товар + конкретний смак) ──
+      const sameLine = (i, id, flavor) => i.id === id && (i.flavor || '') === (flavor || '');
+      function addToCart(id, flavor, qty = 1) {
+        qty = Math.max(1, Math.floor(qty) || 1);
+        setCart((c) => {
+          const found = c.find((i) => sameLine(i, id, flavor));
+          if (found) return c.map((i) => (sameLine(i, id, flavor) ? { ...i, qty: i.qty + qty } : i));
+          return [...c, { id, flavor: flavor || null, qty }];
+        });
+        notify((flavor ? ('Додано: ' + flavor) : 'Додано в кошик') + ' × ' + qty + ' шт', 'success');
+      }
+      function setQty(id, flavor, qty) {
+        setCart((c) => qty <= 0
+          ? c.filter((i) => !sameLine(i, id, flavor))
+          : c.map((i) => (sameLine(i, id, flavor) ? { ...i, qty } : i)));
+      }
+      function clearCart() { setCart([]); }
+
+      // ── Замовлення ──
+      function createOrder(order) {
+        setOrders((list) => [order, ...list]); // нове зверху, read:false → «Нове» для адміна
+        // Спроба надіслати адміну сповіщення на email (якщо налаштовано EmailJS)
+        sendOrderEmail(order);
+      }
+      function markOrdersRead() {
+        setOrders((list) => list.some((o) => !o.read) ? list.map((o) => ({ ...o, read: true })) : list);
+      }
+      const unreadOrders = orders.filter((o) => !o.read).length;
+
+      const value = {
+        products, setProducts, users, setUsers, session, setSession,
+        currentUser, adminMode, setAdminMode, cart, addToCart, setQty, clearCart,
+        orders, createOrder, markOrdersRead, unreadOrders,
+        notify, toast,
+      };
+      return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
+    }
+
+    /* ============================================================
+       5. ДРІБНІ UI-КОМПОНЕНТИ
+    ============================================================ */
+
+    // Зірковий рейтинг
+    function Stars({ value }) {
+      const full = Math.floor(value);
+      const half = value - full >= 0.5;
+      return (
+        <span className="inline-flex items-center gap-0.5 text-amber-400" title={value}>
+          {[0,1,2,3,4].map((i) => (
+            <svg key={i} viewBox="0 0 20 20" className="w-3.5 h-3.5"
+                 fill={i < full ? 'currentColor' : (i === full && half ? 'url(#half)' : 'none')}
+                 stroke="currentColor" strokeWidth="1.2">
+              <defs><linearGradient id="half"><stop offset="50%" stopColor="currentColor"/><stop offset="50%" stopColor="transparent"/></linearGradient></defs>
+              <path d="M10 1.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L10 15l-5.3 2.6 1-5.8L1.5 7.7l5.9-.9z"/>
+            </svg>
+          ))}
+          <span className="ml-1 text-xs text-white/60">{value.toFixed(1)}</span>
+        </span>
+      );
+    }
+
+    // "Пляшка" — візуал товару: показуємо реальне фото, а якщо воно не
+    // завантажилось — гарний градієнтний плейсхолдер з ініціалами.
+    function Bottle({ product, big }) {
+      const [c1, c2] = GROUP_COLORS[product.group] || ['#7c3aed', '#ec4899'];
+      const [broken, setBroken] = useState(false);
+      const initials = product.name.replace('Chaser', '').trim().slice(0, 2).toUpperCase();
+      const showImg = product.image && !broken;
+      return (
+        <div className={"relative w-full overflow-hidden rounded-2xl bottle " + (big ? 'h-72' : 'h-44')}
+             style={{ '--c1': c1, '--c2': c2 }}>
+          <div className="absolute inset-0 opacity-30"
+               style={{background:'radial-gradient(circle at 70% 20%, rgba(255,255,255,.4), transparent 40%)'}} />
+          {showImg ? (
+            <img src={product.image} alt={product.name} loading="lazy" onError={() => setBroken(true)}
+                 className="absolute inset-0 w-full h-full object-contain p-3 drop-shadow-xl" />
+          ) : (
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+              <div className="w-3 h-3 rounded-t bg-white/30" />
+              <div className="w-5 h-2 -mt-0.5 bg-white/20 rounded-sm" />
+              <div className="mt-0.5 w-16 h-24 rounded-xl bg-black/25 border border-white/25 backdrop-blur-sm flex items-center justify-center">
+                <span className="font-display font-bold text-white/90 text-lg drop-shadow">{initials}</span>
+              </div>
+            </div>
+          )}
+          <div className="absolute bottom-2 left-2 text-[10px] font-semibold tracking-widest text-white/70 uppercase">Chaser</div>
+        </div>
+      );
+    }
+
+    // Бейдж
+    function Badge({ children, tone = 'new' }) {
+      const tones = {
+        new: 'bg-gradient-to-r from-pink-500 to-amber-400 text-black',
+        soft: 'bg-white/10 text-white/80 border border-white/10',
+      };
+      return <span className={"px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide " + tones[tone]}>{children}</span>;
+    }
+
+    /* ============================================================
+       6. ШАПКА (HEADER)
+    ============================================================ */
+    function Header({ onNav, query, setQuery, openAuth, openCart, goAdmin }) {
+      const { currentUser, cart, setSession, setAdminMode, adminMode } = useApp();
+      const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+      const [mobileOpen, setMobileOpen] = useState(false);
+
+      return (
+        <header className="sticky top-0 z-40 glass-strong border-b border-white/10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-4">
+            {/* Лого */}
+            <button onClick={() => onNav('home')} className="flex items-center gap-2.5 shrink-0 group">
+              <div className="w-9 h-9 rounded-xl grad-btn flex items-center justify-center shadow-lg group-hover:scale-105 transition">
+                <span className="font-display font-extrabold text-lg">B</span>
+              </div>
+              <div className="leading-none">
+                <div className="font-display font-extrabold text-lg tracking-tight">Blume<span className="grad-text">Smoke</span></div>
+                <div className="text-[9px] uppercase tracking-[0.2em] text-white/40">wholesale · chaser</div>
+              </div>
+            </button>
+
+            {/* Пошук (десктоп) */}
+            <div className="hidden md:flex flex-1 max-w-md mx-2">
+              <div className="relative w-full">
+                <input value={query} onChange={(e) => { setQuery(e.target.value); onNav('catalog'); }}
+                  placeholder="Пошук смаку, лінійки…"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm placeholder-white/40 focus:outline-none focus:border-pink-400/60 focus:bg-white/10 transition" />
+                <svg className="w-4 h-4 absolute left-3.5 top-3 text-white/40" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+              </div>
+            </div>
+
+            <nav className="hidden lg:flex items-center gap-1 text-sm text-white/70">
+              <button onClick={() => onNav('home')} className="px-3 py-2 rounded-lg hover:text-white hover:bg-white/5 transition">Головна</button>
+              <button onClick={() => onNav('catalog')} className="px-3 py-2 rounded-lg hover:text-white hover:bg-white/5 transition">Каталог</button>
+            </nav>
+
+            <div className="flex items-center gap-2 ml-auto">
+              {/* Кошик */}
+              <button onClick={openCart} className="relative w-10 h-10 rounded-xl glass hover:bg-white/10 transition flex items-center justify-center">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M6 6h15l-1.5 9h-12z"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M6 6L5 3H2"/></svg>
+                {cartCount > 0 && <span className="absolute -top-1.5 -right-1.5 bg-pink-500 text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">{cartCount}</span>}
+              </button>
+
+              {/* Вхід / Кабінет */}
+              {currentUser ? (
+                <button onClick={() => onNav('account')} className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl glass hover:bg-white/10 transition">
+                  <div className="w-7 h-7 rounded-lg grad-btn flex items-center justify-center text-xs font-bold">{currentUser.email[0].toUpperCase()}</div>
+                  <span className="text-sm max-w-[120px] truncate text-white/80">{currentUser.email.split('@')[0]}</span>
+                </button>
+              ) : (
+                <button onClick={openAuth} className="hidden sm:block grad-btn px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition shadow-lg">
+                  Увійти
+                </button>
+              )}
+
+              {adminMode && (
+                <button onClick={() => setAdminMode(false)} className="text-xs px-2 py-1 rounded bg-red-500/20 text-red-300">Вийти з адмін</button>
+              )}
+
+              {/* Бургер */}
+              <button onClick={() => setMobileOpen((v) => !v)} className="lg:hidden w-10 h-10 rounded-xl glass flex items-center justify-center">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          {/* Мобільне меню */}
+          {mobileOpen && (
+            <div className="lg:hidden border-t border-white/10 px-4 py-3 space-y-2 glass-strong">
+              <div className="relative">
+                <input value={query} onChange={(e) => { setQuery(e.target.value); onNav('catalog'); }}
+                  placeholder="Пошук…" className="w-full bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm" />
+                <svg className="w-4 h-4 absolute left-3.5 top-3 text-white/40" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+              </div>
+              <button onClick={() => { onNav('home'); setMobileOpen(false); }} className="block w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5">Головна</button>
+              <button onClick={() => { onNav('catalog'); setMobileOpen(false); }} className="block w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5">Каталог</button>
+              {currentUser
+                ? <button onClick={() => { onNav('account'); setMobileOpen(false); }} className="block w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5">Кабінет</button>
+                : <button onClick={() => { openAuth(); setMobileOpen(false); }} className="block w-full text-left px-3 py-2.5 rounded-lg grad-btn font-semibold">Увійти</button>}
+            </div>
+          )}
+        </header>
+      );
+    }
+
+    /* ============================================================
+       7. HERO-СЕКЦІЯ
+    ============================================================ */
+    function Hero({ onCatalog, onPartner }) {
+      return (
+        <section className="relative overflow-hidden">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-28">
+            <div className="rise inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass text-xs text-white/70 mb-7">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Офіційні оптові поставки · Chaser · Україна
+            </div>
+
+            <h1 className="rise font-display font-extrabold leading-[0.95] tracking-tight text-5xl sm:text-7xl lg:text-8xl"
+                style={{ animationDelay: '.05s' }}>
+              Blume<span className="grad-text">Smoke</span>
+            </h1>
+
+            <p className="rise mt-6 max-w-2xl text-lg sm:text-2xl text-white/70 font-light" style={{ animationDelay: '.12s' }}>
+              Оптові поставки рідин <span className="text-white font-medium">Chaser</span> по Україні.
+              Преміальні смаки для POD-систем — за справжніми оптовими цінами.
+            </p>
+
+            <div className="rise mt-10 flex flex-col sm:flex-row gap-4" style={{ animationDelay: '.18s' }}>
+              <button onClick={onCatalog} className="grad-btn px-8 py-4 rounded-2xl font-semibold text-lg shadow-2xl hover:scale-[1.02] active:scale-95 transition">
+                Переглянути каталог
+              </button>
+            </div>
+
+            {/* Цифри */}
+            <div className="rise mt-16 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl" style={{ animationDelay: '.24s' }}>
+              {[['10','лінійок у наявності'],['200+','смаків на вибір'],['50–65 мг','міцність'],['24/7','прийом замовлень']].map(([n,l]) => (
+                <div key={l} className="glass rounded-2xl p-4">
+                  <div className="font-display font-bold text-2xl grad-text">{n}</div>
+                  <div className="text-xs text-white/50 mt-1">{l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    /* ============================================================
+       8. БЛОК ЦІНИ (центральна логіка показу)
+    ============================================================ */
+    function PriceBlock({ product, openAuth }) {
+      const { currentUser } = useApp();
+
+      // Незареєстрований → заглушка + кнопка
+      if (!currentUser) {
+        return (
+          <div className="mt-3">
+            <div className="text-sm text-white/50 mb-2">Ціна доступна після реєстрації</div>
+            <button onClick={openAuth}
+              className="w-full text-sm font-semibold py-2.5 rounded-xl glass border border-pink-400/30 text-pink-200 hover:bg-pink-500/10 transition">
+              Увійти, щоб побачити оптові ціни
+            </button>
+          </div>
+        );
+      }
+      // Зареєстрований, але адмін ще не виставив ціну
+      if (product.price == null || product.price === '') {
+        return <div className="mt-3 font-display font-bold text-xl text-amber-300">Уточнюйте</div>;
+      }
+      // Є ціна
+      return (
+        <div className="mt-3 flex items-baseline gap-1">
+          <span className="font-display font-extrabold text-2xl grad-text">{product.price}</span>
+          <span className="text-lg text-white/70">₴</span>
+          <span className="ml-1 text-xs text-white/40">опт / шт</span>
+        </div>
+      );
+    }
+
+    /* ============================================================
+       9. КАРТКА ТОВАРУ
+    ============================================================ */
+    function ProductCard({ product, openAuth, onOpen }) {
+      const flavorCount = (product.flavors || []).length;
+      return (
+        <div className="product-card glass rounded-3xl p-4 flex flex-col">
+          {/* Клік по фото/назві → сторінка лінійки з вибором смаку */}
+          <div className="relative cursor-pointer" onClick={() => onOpen(product)}>
+            <Bottle product={product} />
+            <div className="absolute top-2 left-2 flex gap-2">
+              {product.isNew && <Badge>Новинка</Badge>}
+            </div>
+            <div className="absolute top-2 right-2"><Badge tone="soft">{product.volume}</Badge></div>
+          </div>
+
+          <div className="mt-4 flex-1 flex flex-col">
+            <div className="flex items-center justify-between gap-2">
+              <Stars value={product.rating} />
+              <span className="text-[11px] text-white/40">{product.group}</span>
+            </div>
+            <h3 onClick={() => onOpen(product)} className="mt-2 font-semibold text-[15px] leading-snug cursor-pointer hover:text-pink-200 transition">{product.name}</h3>
+            <p className="mt-1.5 text-xs text-white/50 line-clamp-2 flex-1">{product.description}</p>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Badge tone="soft">{product.nicotine}</Badge>
+              {flavorCount > 0 && <Badge tone="soft">{flavorCount} смаків</Badge>}
+            </div>
+
+            <PriceBlock product={product} openAuth={openAuth} />
+
+            <button onClick={() => onOpen(product)}
+              className="mt-3 w-full py-2.5 rounded-xl text-sm font-semibold transition grad-btn hover:opacity-90 shadow-lg">
+              Обрати смак →
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ============================================================
+       10. КАТАЛОГ + ФІЛЬТРИ
+    ============================================================ */
+    function Catalog({ query, openAuth, onOpen }) {
+      const { products } = useApp();
+      const [fVol, setFVol] = useState([]);
+      const [fNic, setFNic] = useState([]);
+      const [fGroup, setFGroup] = useState([]);
+      const [sort, setSort] = useState('rating');
+      const [mobileFilters, setMobileFilters] = useState(false);
+
+      const toggle = (arr, set, val) =>
+        set(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
+
+      const resetAll = () => { setFVol([]); setFNic([]); setFGroup([]); };
+
+      const filtered = useMemo(() => {
+        let list = products.filter((p) => {
+          if (query && !((p.name + p.group + p.description).toLowerCase().includes(query.toLowerCase()))) return false;
+          if (fVol.length && !fVol.includes(p.volume)) return false;
+          if (fNic.length && !fNic.includes(p.nicotine)) return false;
+          if (fGroup.length && !fGroup.includes(p.group)) return false;
+          return true;
+        });
+        if (sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+        if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+        return list;
+      }, [products, query, fVol, fNic, fGroup, sort]);
+
+      const FilterGroup = ({ title, options, selected, onToggle }) => (
+        <div className="mb-6">
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-3">{title}</div>
+          <div className="flex flex-wrap gap-2">
+            {options.map((o) => {
+              const on = selected.includes(o);
+              return (
+                <button key={o} onClick={() => onToggle(o)}
+                  className={"px-3 py-1.5 rounded-lg text-xs font-medium transition border " +
+                    (on ? 'grad-btn border-transparent text-white shadow' : 'glass border-white/10 text-white/60 hover:text-white hover:border-white/25')}>
+                  {o}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+
+      const FiltersInner = () => (
+        <>
+          <div className="flex items-center justify-between mb-5">
+            <h3 className="font-display font-bold text-lg">Фільтри</h3>
+            <button onClick={resetAll} className="text-xs text-pink-300 hover:text-pink-200">Скинути</button>
+          </div>
+          <FilterGroup title="Об'єм" options={VOLUMES} selected={fVol} onToggle={(v) => toggle(fVol, setFVol, v)} />
+          <FilterGroup title="Міцність" options={NICOTINES} selected={fNic} onToggle={(v) => toggle(fNic, setFNic, v)} />
+          <FilterGroup title="Група смаків" options={FLAVOR_GROUPS} selected={fGroup} onToggle={(v) => toggle(fGroup, setFGroup, v)} />
+        </>
+      );
+
+      return (
+        <section id="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 className="font-display font-extrabold text-3xl sm:text-4xl">Каталог <span className="grad-text">Chaser</span></h2>
+              <p className="text-white/50 mt-2">Знайдено товарів: {filtered.length}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setMobileFilters(true)} className="lg:hidden glass px-4 py-2.5 rounded-xl text-sm font-medium">Фільтри</button>
+              <select value={sort} onChange={(e) => setSort(e.target.value)}
+                className="glass rounded-xl px-4 py-2.5 text-sm bg-ink2 border border-white/10 focus:outline-none focus:border-pink-400/60">
+                <option value="rating">Сортувати: за рейтингом</option>
+                <option value="name">Сортувати: за назвою</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex gap-8">
+            {/* Сайдбар фільтрів (десктоп) */}
+            <aside className="hidden lg:block w-64 shrink-0">
+              <div className="glass rounded-3xl p-6 sticky top-20"><FiltersInner /></div>
+            </aside>
+
+            {/* Сітка карток */}
+            <div className="flex-1">
+              {filtered.length === 0 ? (
+                <div className="glass rounded-3xl p-16 text-center text-white/50">
+                  Нічого не знайдено. Спробуйте змінити фільтри.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {filtered.map((p) => <ProductCard key={p.id} product={p} openAuth={openAuth} onOpen={onOpen} />)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Мобільні фільтри (drawer) */}
+          {mobileFilters && (
+            <div className="fixed inset-0 z-50 lg:hidden">
+              <div className="absolute inset-0 bg-black/60" onClick={() => setMobileFilters(false)} />
+              <div className="absolute right-0 top-0 bottom-0 w-80 max-w-[85%] glass-strong p-6 overflow-y-auto">
+                <FiltersInner />
+                <button onClick={() => setMobileFilters(false)} className="mt-4 w-full grad-btn py-3 rounded-xl font-semibold">Показати ({filtered.length})</button>
+              </div>
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    /* ============================================================
+       10b. СТОРІНКА ЛІНІЙКИ + ВИБІР СМАКУ
+            (перехід із картки каталогу)
+    ============================================================ */
+    function ProductDetail({ product: incoming, openAuth, onBack }) {
+      const { currentUser, addToCart, products } = useApp();
+      // Беремо актуальну версію лінійки (щоб одразу бачити ціну, виставлену адміном)
+      const product = products.find((p) => p.id === incoming.id) || incoming;
+      const [flavor, setFlavor] = useState(null);
+      const [fSearch, setFSearch] = useState('');
+      const [qty, setQtyState] = useState(1); // кількість штук обраного смаку
+      const hasPrice = product.price != null && product.price !== '';
+      const flavors = product.flavors || [];
+      const newSet = new Set(product.newFlavors || []);
+
+      const shown = flavors.filter((f) => f.toLowerCase().includes(fSearch.toLowerCase()));
+      const setQ = (v) => setQtyState(Math.max(1, Math.floor(v) || 1));
+
+      function add() {
+        if (!flavor) return;
+        addToCart(product.id, flavor, qty);
+        // скидаємо для зручного набору наступного смаку
+        setFlavor(null);
+        setQtyState(1);
+      }
+
+      return (
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+          <button onClick={onBack} className="mb-6 inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition">
+            ← Назад до каталогу
+          </button>
+
+          <div className="grid lg:grid-cols-2 gap-8">
+            {/* Фото лінійки */}
+            <div className="glass rounded-3xl p-5">
+              <Bottle product={product} big />
+              <div className="mt-4 flex flex-wrap gap-2">
+                {product.isNew && <Badge>Новинка</Badge>}
+                <Badge tone="soft">{product.volume}</Badge>
+                <Badge tone="soft">{product.nicotine}</Badge>
+                <Badge tone="soft">{product.group}</Badge>
+              </div>
+            </div>
+
+            {/* Інфо + вибір смаку */}
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <Stars value={product.rating} />
+                <span className="text-xs text-white/40">{product.line} · лінійка Chaser</span>
+              </div>
+              <h1 className="font-display font-extrabold text-3xl sm:text-4xl">{product.name}</h1>
+              <p className="mt-3 text-white/60 leading-relaxed">{product.description}</p>
+
+              <div className="mt-5 glass rounded-2xl p-4">
+                <PriceBlock product={product} openAuth={openAuth} />
+              </div>
+
+              {/* Вибір смаку */}
+              <div className="mt-6">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-display font-bold text-lg">Оберіть смак <span className="text-white/40 text-sm font-sans">({flavors.length})</span></h3>
+                  {flavor && <span className="text-sm text-pink-200">Обрано: <b>{flavor}</b></span>}
+                </div>
+
+                {flavors.length > 8 && (
+                  <input value={fSearch} onChange={(e) => setFSearch(e.target.value)} placeholder="Пошук смаку…"
+                    className="w-full mb-3 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm placeholder-white/40 focus:outline-none focus:border-pink-400/60" />
+                )}
+
+                <div className="flex flex-wrap gap-2 max-h-72 overflow-y-auto pr-1">
+                  {shown.map((f) => {
+                    const on = flavor === f;
+                    return (
+                      <button key={f} onClick={() => setFlavor(f)}
+                        className={"relative px-3 py-2 rounded-xl text-xs font-medium transition border " +
+                          (on ? 'grad-btn border-transparent text-white shadow' : 'glass border-white/10 text-white/70 hover:text-white hover:border-white/25')}>
+                        {f}
+                        {newSet.has(f) && <span className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-pink-500 to-amber-400 text-black text-[8px] font-bold px-1.5 py-0.5 rounded-full">NEW</span>}
+                      </button>
+                    );
+                  })}
+                  {shown.length === 0 && <span className="text-sm text-white/40 py-3">Смак не знайдено.</span>}
+                </div>
+              </div>
+
+              {/* Вибір кількості (тільки для зареєстрованих) */}
+              {currentUser && (
+                <div className="mt-6">
+                  <h3 className="font-display font-bold text-lg mb-3">Кількість, шт</h3>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center glass rounded-xl overflow-hidden">
+                      <button type="button" onClick={() => setQ(qty - 1)} className="w-11 h-11 hover:bg-white/10 text-xl">−</button>
+                      <input type="number" min="1" value={qty}
+                        onChange={(e) => setQ(parseInt(e.target.value))}
+                        className="w-20 h-11 bg-transparent text-center font-display font-bold focus:outline-none" />
+                      <button type="button" onClick={() => setQ(qty + 1)} className="w-11 h-11 hover:bg-white/10 text-xl">+</button>
+                    </div>
+                    {[10, 50, 100].map((n) => (
+                      <button key={n} type="button" onClick={() => setQ(qty + n)}
+                        className="px-3.5 py-2.5 rounded-xl text-sm glass hover:bg-white/10 transition">+{n} шт</button>
+                    ))}
+                  </div>
+                  {hasPrice && (
+                    <div className="mt-3 text-sm text-white/60">
+                      Сума за {qty} шт: <span className="font-display font-bold grad-text text-lg ml-1">{qty * product.price} ₴</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Кнопка дії */}
+              {currentUser ? (
+                <button onClick={add} disabled={!flavor || !hasPrice}
+                  className={"mt-5 w-full py-3.5 rounded-xl font-semibold transition " +
+                    (flavor && hasPrice ? 'grad-btn hover:opacity-90 shadow-lg' : 'bg-white/5 text-white/30 cursor-not-allowed')}>
+                  {!hasPrice ? 'Ціну уточнюйте' : (flavor ? ('В опт-кошик: ' + flavor + ' × ' + qty + ' шт') : 'Спочатку оберіть смак')}
+                </button>
+              ) : (
+                <button onClick={openAuth}
+                  className="mt-6 w-full py-3.5 rounded-xl font-semibold glass border border-pink-400/30 text-pink-200 hover:bg-pink-500/10 transition">
+                  Увійти, щоб побачити ціни та замовити
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    /* ============================================================
+       11. МОДАЛКА АВТОРИЗАЦІЇ/РЕЄСТРАЦІЇ
+           Кроки: login | register | verify
+    ============================================================ */
+    function Modal({ children, onClose, wide }) {
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+          <div className={"relative glass-strong rounded-3xl p-7 w-full rise " + (wide ? 'max-w-3xl' : 'max-w-md')}>
+            <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/60">✕</button>
+            {children}
+          </div>
+        </div>
+      );
+    }
+
+    function AuthModal({ initialMode, onClose }) {
+      const { users, setUsers, setSession, notify } = useApp();
+      const [mode, setMode] = useState(initialMode || 'login'); // login | register | verify
+      const [email, setEmail] = useState('');
+      const [pass, setPass] = useState('');
+      const [pass2, setPass2] = useState('');
+      const [code, setCode] = useState('');
+      const [fallbackCode, setFallbackCode] = useState(null); // показуємо код лише якщо пошта не налаштована
+      const [sending, setSending] = useState(false);
+      const [err, setErr] = useState('');
+
+      // Згенерувати код, зберегти на користувачі та НАДІСЛАТИ на email.
+      async function issueCode(targetEmail) {
+        const c = String(Math.floor(100000 + Math.random() * 900000));
+        setUsers((list) => list.map((u) => u.email === targetEmail ? { ...u, code: c } : u));
+        setSending(true);
+        setFallbackCode(null);
+        const res = await sendCodeEmail(targetEmail, c);
+        setSending(false);
+        if (res.ok) {
+          notify('Код підтвердження надіслано на ' + targetEmail, 'success');
+        } else if (res.fallbackCode) {
+          // Пошта ще не налаштована — показуємо код на екрані (прототип)
+          setFallbackCode(res.fallbackCode);
+          notify('Демо-режим: пошта не налаштована, код показано на екрані', 'info');
+        } else {
+          setErr('Не вдалося надіслати лист. Перевірте email і спробуйте ще раз.');
+        }
+        return c;
+      }
+
+      async function handleRegister(e) {
+        e.preventDefault();
+        setErr('');
+        if (!/^\S+@\S+\.\S+$/.test(email)) return setErr('Введіть коректний email');
+        if (pass.length < 6) return setErr('Пароль має містити мінімум 6 символів');
+        if (pass !== pass2) return setErr('Паролі не співпадають');
+        if (users.find((u) => u.email === email && u.verified)) return setErr('Такий email вже зареєстровано');
+
+        // створюємо/оновлюємо непідтвердженого користувача (код впишеться в issueCode)
+        setUsers((list) => {
+          const others = list.filter((u) => u.email !== email);
+          return [...others, { email, password: pass, verified: false, code: null, createdAt: Date.now(), orders: [] }];
+        });
+        setMode('verify');
+        issueCode(email);
+      }
+
+      function handleVerify(e) {
+        e.preventDefault();
+        setErr('');
+        const user = users.find((u) => u.email === email);
+        if (!user) return setErr('Користувача не знайдено');
+        if (code.trim() !== user.code) return setErr('Невірний код. Перевірте пошту.');
+        setUsers((list) => list.map((u) => u.email === email ? { ...u, verified: true, code: null } : u));
+        setSession(email);
+        notify('Акаунт активовано. Вітаємо! 🎉', 'success');
+        onClose();
+      }
+
+      function resendCode() {
+        if (sending) return;
+        issueCode(email);
+      }
+
+      function handleLogin(e) {
+        e.preventDefault();
+        setErr('');
+        const user = users.find((u) => u.email === email);
+        if (!user) return setErr('Користувача з таким email не знайдено');
+        if (user.password !== pass) return setErr('Невірний пароль');
+        if (!user.verified) { // якщо не підтверджений — на крок верифікації + новий код
+          setMode('verify');
+          setErr('');
+          issueCode(email);
+          return;
+        }
+        setSession(email);
+        notify('З поверненням! 👋', 'success');
+        onClose();
+      }
+
+      const input = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm placeholder-white/40 focus:outline-none focus:border-pink-400/60 focus:bg-white/10 transition";
+
+      return (
+        <Modal onClose={onClose}>
+          {/* Заголовок */}
+          <div className="text-center mb-6">
+            <div className="w-12 h-12 rounded-2xl grad-btn mx-auto flex items-center justify-center font-display font-extrabold text-xl mb-3">B</div>
+            <h2 className="font-display font-bold text-2xl">
+              {mode === 'login' && 'Вхід для партнерів'}
+              {mode === 'register' && 'Стати оптовим партнером'}
+              {mode === 'verify' && 'Підтвердження пошти'}
+            </h2>
+            <p className="text-sm text-white/50 mt-1">
+              {mode === 'login' && 'Увійдіть, щоб бачити оптові ціни'}
+              {mode === 'register' && 'Реєстрація відкриває доступ до цін'}
+              {mode === 'verify' && 'Введіть 6-значний код з листа'}
+            </p>
+          </div>
+
+          {err && <div className="mb-4 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2.5">{err}</div>}
+
+          {/* ВХІД */}
+          {mode === 'login' && (
+            <form onSubmit={handleLogin} className="space-y-3">
+              <input className={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className={input} type="password" placeholder="Пароль" value={pass} onChange={(e) => setPass(e.target.value)} />
+              <button className="w-full grad-btn py-3 rounded-xl font-semibold mt-2 hover:opacity-90 transition">Увійти</button>
+              <p className="text-center text-sm text-white/50 pt-2">Немає акаунту?{' '}
+                <button type="button" onClick={() => { setMode('register'); setErr(''); }} className="text-pink-300 font-medium hover:text-pink-200">Зареєструватися</button>
+              </p>
+            </form>
+          )}
+
+          {/* РЕЄСТРАЦІЯ */}
+          {mode === 'register' && (
+            <form onSubmit={handleRegister} className="space-y-3">
+              <input className={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className={input} type="password" placeholder="Пароль (мін. 6 символів)" value={pass} onChange={(e) => setPass(e.target.value)} />
+              <input className={input} type="password" placeholder="Підтвердження паролю" value={pass2} onChange={(e) => setPass2(e.target.value)} />
+              <button className="w-full grad-btn py-3 rounded-xl font-semibold mt-2 hover:opacity-90 transition">Отримати код підтвердження</button>
+              <p className="text-center text-sm text-white/50 pt-2">Вже є акаунт?{' '}
+                <button type="button" onClick={() => { setMode('login'); setErr(''); }} className="text-pink-300 font-medium hover:text-pink-200">Увійти</button>
+              </p>
+            </form>
+          )}
+
+          {/* ВЕРИФІКАЦІЯ */}
+          {mode === 'verify' && (
+            <form onSubmit={handleVerify} className="space-y-3">
+              {/* Статус надсилання */}
+              {sending && (
+                <div className="text-center text-sm bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white/70">
+                  Надсилаємо код на <b>{email}</b>…
+                </div>
+              )}
+              {!sending && !fallbackCode && (
+                <div className="text-center text-sm bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-4 py-3 text-emerald-200">
+                  Ми надіслали 6-значний код на <b>{email}</b>.<br/>
+                  Перевірте пошту (і папку «Спам»).
+                </div>
+              )}
+              {/* Запасний показ коду, якщо EmailJS ще не налаштовано */}
+              {!sending && fallbackCode && (
+                <div className="text-center text-sm bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3 text-amber-200">
+                  Пошта ще не налаштована (демо). Ваш код:
+                  <span className="font-display font-bold text-lg tracking-[0.3em] block mt-1">{fallbackCode}</span>
+                </div>
+              )}
+              <input className={input + ' text-center text-2xl tracking-[0.5em] font-display'} maxLength={6}
+                placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+              <button className="w-full grad-btn py-3 rounded-xl font-semibold hover:opacity-90 transition">Активувати акаунт</button>
+              <button type="button" onClick={resendCode} disabled={sending}
+                className="w-full glass py-3 rounded-xl text-sm hover:bg-white/10 transition disabled:opacity-50">
+                {sending ? 'Надсилання…' : 'Надіслати код повторно'}
+              </button>
+            </form>
+          )}
+        </Modal>
+      );
+    }
+
+    /* ============================================================
+       12. КОШИК (для зареєстрованих)
+    ============================================================ */
+    function CartModal({ onClose, onCheckout }) {
+      const { cart, products, setQty, notify } = useApp();
+      const items = cart.map((c) => ({ ...c, product: products.find((p) => p.id === c.id) })).filter((i) => i.product);
+      const total = items.reduce((s, i) => s + ((i.product.price || 0) * i.qty), 0);
+
+      const remaining = Math.max(0, MIN_ORDER - total);
+      const belowMin = total < MIN_ORDER;
+
+      function goCheckout() {
+        if (!items.length) return;
+        if (belowMin) { notify('Мінімальне замовлення — ' + MIN_ORDER + ' ₴', 'error'); return; }
+        onCheckout(); // перехід на сторінку оформлення замовлення
+      }
+
+      return (
+        <Modal onClose={onClose}>
+          <h2 className="font-display font-bold text-2xl mb-5">Опт-кошик</h2>
+          {items.length === 0 ? (
+            <p className="text-white/50 py-10 text-center">Кошик порожній. Додайте товари з каталогу.</p>
+          ) : (
+            <>
+              <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                {items.map((i) => (
+                  <div key={i.id + '|' + (i.flavor || '')} className="flex items-center gap-3 glass rounded-2xl p-3">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bottle shrink-0 flex items-center justify-center" style={{ '--c1': (GROUP_COLORS[i.product.group]||['#7c3aed'])[0], '--c2': (GROUP_COLORS[i.product.group]||['#7c3aed','#ec4899'])[1] }}>
+                      {i.product.image && <img src={i.product.image} alt="" className="w-full h-full object-contain p-1" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{i.product.name}</div>
+                      {i.flavor && <div className="text-xs text-pink-200 truncate">Смак: {i.flavor}</div>}
+                      <div className="text-xs text-white/50">{i.product.price ? i.product.price + ' ₴' : 'Уточнюйте'}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setQty(i.id, i.flavor, i.qty - 1)} className="w-7 h-7 rounded-lg glass">−</button>
+                      <span className="w-6 text-center text-sm">{i.qty}</span>
+                      <button onClick={() => setQty(i.id, i.flavor, i.qty + 1)} className="w-7 h-7 rounded-lg glass">+</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between mt-5 pt-4 border-t border-white/10">
+                <span className="text-white/60">Разом:</span>
+                <span className="font-display font-bold text-2xl grad-text">{total} ₴</span>
+              </div>
+
+              {/* Прогрес до мінімального замовлення 4500 ₴ */}
+              <div className="mt-3">
+                <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full grad-btn transition-all" style={{ width: Math.min(100, (total / MIN_ORDER) * 100) + '%' }} />
+                </div>
+                {belowMin ? (
+                  <p className="mt-2 text-sm text-amber-200">
+                    Мінімальне замовлення — <b>{MIN_ORDER} ₴</b>. Додайте ще <b>{remaining} ₴</b>.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-emerald-300">✓ Мінімальне замовлення {MIN_ORDER} ₴ досягнуто</p>
+                )}
+              </div>
+
+              <button onClick={goCheckout} disabled={belowMin}
+                className={"w-full py-3.5 rounded-xl font-semibold mt-4 transition " +
+                  (belowMin ? 'bg-white/5 text-white/30 cursor-not-allowed' : 'grad-btn hover:opacity-90')}>
+                {belowMin ? ('Ще ' + remaining + ' ₴ до мінімуму') : 'Оформити замовлення'}
+              </button>
+            </>
+          )}
+        </Modal>
+      );
+    }
+
+    /* ============================================================
+       12b. СТОРІНКА ОФОРМЛЕННЯ ЗАМОВЛЕННЯ
+    ============================================================ */
+    const PAYMENT_OPTIONS = [
+      'Криптовалютою (USDT)',
+      'Оплата на картку',
+      'Оплата при отриманні (при передоплаті)',
+    ];
+
+    function Checkout({ onBack, onDone }) {
+      const { cart, products, currentUser, createOrder, clearCart, notify } = useApp();
+      // Хуки оголошуємо до будь-яких ранніх return (правило хуків React)
+      const [f, setF] = useState({
+        lastName: '', firstName: '', middleName: '',
+        city: '', region: '', np: '', phone: '', telegram: '',
+        payment: PAYMENT_OPTIONS[0],
+      });
+      const [err, setErr] = useState('');
+      const upd = (k, v) => setF((s) => ({ ...s, [k]: v }));
+
+      if (!currentUser) return (
+        <section className="max-w-md mx-auto px-4 py-20 text-center">
+          <p className="text-white/60 mb-4">Щоб оформити замовлення, потрібно увійти.</p>
+          <button onClick={onBack} className="grad-btn px-6 py-3 rounded-xl font-semibold">До каталогу</button>
+        </section>
+      );
+
+      const items = cart.map((c) => ({ ...c, product: products.find((p) => p.id === c.id) })).filter((i) => i.product);
+      const total = items.reduce((s, i) => s + ((i.product.price || 0) * i.qty), 0);
+      const belowMin = total < MIN_ORDER;
+
+      function submit(e) {
+        e.preventDefault();
+        setErr('');
+        if (!items.length) return setErr('Кошик порожній');
+        if (belowMin) return setErr('Мінімальне замовлення — ' + MIN_ORDER + ' ₴');
+        if (!f.firstName.trim() || !f.lastName.trim()) return setErr('Вкажіть імʼя та прізвище');
+        if (!f.city.trim() || !f.region.trim()) return setErr('Вкажіть місто та область');
+        if (!f.np.trim()) return setErr('Вкажіть відділення Нової Пошти');
+        if (!/[\d+][\d\s()-]{8,}/.test(f.phone)) return setErr('Вкажіть коректний номер телефону');
+
+        const now = new Date();
+        const order = {
+          id: 'BS-' + Date.now().toString().slice(-6),
+          date: now.toLocaleDateString('uk-UA'),
+          datetime: now.toLocaleString('uk-UA'),
+          email: currentUser.email,
+          customer: {
+            lastName: f.lastName.trim(), firstName: f.firstName.trim(), middleName: f.middleName.trim(),
+            city: f.city.trim(), region: f.region.trim(), np: f.np.trim(),
+            phone: f.phone.trim(), telegram: f.telegram.trim(),
+          },
+          payment: f.payment,
+          items: items.map((i) => ({ name: i.product.name, flavor: i.flavor, qty: i.qty, price: i.product.price })),
+          total,
+          read: false, // для адміна — позначка «Нове»
+        };
+        createOrder(order);   // зберігаємо + сповіщення адміну
+        clearCart();
+        notify('Замовлення ' + order.id + ' оформлено ✅', 'success');
+        onDone(order);
+      }
+
+      const input = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm placeholder-white/40 focus:outline-none focus:border-pink-400/60 focus:bg-white/10 transition";
+      const label = "text-xs text-white/50 mb-1 block";
+
+      return (
+        <section className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+          <button onClick={onBack} className="mb-6 inline-flex items-center gap-2 text-sm text-white/60 hover:text-white transition">← Назад до каталогу</button>
+          <h1 className="font-display font-extrabold text-3xl sm:text-4xl mb-2">Оформлення замовлення</h1>
+          <p className="text-white/50 mb-8">Заповніть дані для доставки Новою Поштою</p>
+
+          <div className="grid lg:grid-cols-3 gap-8">
+            {/* Форма */}
+            <form onSubmit={submit} className="lg:col-span-2 space-y-6">
+              {err && <div className="text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2.5">{err}</div>}
+
+              {/* ПІБ */}
+              <div className="glass rounded-3xl p-5">
+                <h3 className="font-display font-bold text-lg mb-4">Отримувач (ПІБ)</h3>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div><label className={label}>Прізвище *</label><input className={input} value={f.lastName} onChange={(e) => upd('lastName', e.target.value)} placeholder="Прізвище" /></div>
+                  <div><label className={label}>Імʼя *</label><input className={input} value={f.firstName} onChange={(e) => upd('firstName', e.target.value)} placeholder="Імʼя" /></div>
+                  <div><label className={label}>По батькові</label><input className={input} value={f.middleName} onChange={(e) => upd('middleName', e.target.value)} placeholder="По батькові" /></div>
+                </div>
+              </div>
+
+              {/* Доставка */}
+              <div className="glass rounded-3xl p-5">
+                <h3 className="font-display font-bold text-lg mb-4">Доставка (Нова Пошта)</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div><label className={label}>Місто *</label><input className={input} value={f.city} onChange={(e) => upd('city', e.target.value)} placeholder="Місто" /></div>
+                  <div><label className={label}>Область *</label><input className={input} value={f.region} onChange={(e) => upd('region', e.target.value)} placeholder="Область" /></div>
+                  <div className="sm:col-span-2"><label className={label}>Відділення Нової Пошти *</label><input className={input} value={f.np} onChange={(e) => upd('np', e.target.value)} placeholder="№ відділення / поштомат" /></div>
+                </div>
+              </div>
+
+              {/* Контакти */}
+              <div className="glass rounded-3xl p-5">
+                <h3 className="font-display font-bold text-lg mb-4">Контакти</h3>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div><label className={label}>Номер телефону *</label><input className={input} value={f.phone} onChange={(e) => upd('phone', e.target.value)} placeholder="+380 __ ___ __ __" /></div>
+                  <div><label className={label}>Юзернейм у Telegram</label><input className={input} value={f.telegram} onChange={(e) => upd('telegram', e.target.value)} placeholder="@username" /></div>
+                </div>
+              </div>
+
+              {/* Оплата */}
+              <div className="glass rounded-3xl p-5">
+                <h3 className="font-display font-bold text-lg mb-4">Спосіб оплати</h3>
+                <div className="space-y-2">
+                  {PAYMENT_OPTIONS.map((opt) => (
+                    <label key={opt} className={"flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer border transition " +
+                      (f.payment === opt ? 'border-pink-400/60 bg-pink-500/10' : 'border-white/10 glass hover:bg-white/5')}>
+                      <input type="radio" name="payment" checked={f.payment === opt} onChange={() => upd('payment', opt)} className="accent-pink-500 w-4 h-4" />
+                      <span className="text-sm">{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <button type="submit" disabled={belowMin}
+                className={"w-full py-4 rounded-2xl font-semibold text-lg transition " +
+                  (belowMin ? 'bg-white/5 text-white/30 cursor-not-allowed' : 'grad-btn hover:opacity-90 shadow-lg')}>
+                Підтвердити замовлення на {total} ₴
+              </button>
+            </form>
+
+            {/* Підсумок */}
+            <aside>
+              <div className="glass rounded-3xl p-5 sticky top-20">
+                <h3 className="font-display font-bold text-lg mb-4">Ваше замовлення</h3>
+                {items.length === 0 ? (
+                  <p className="text-white/50 text-sm">Кошик порожній.</p>
+                ) : (
+                  <>
+                    <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                      {items.map((i) => (
+                        <div key={i.id + '|' + (i.flavor || '')} className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg overflow-hidden bottle shrink-0 flex items-center justify-center" style={{ '--c1': (GROUP_COLORS[i.product.group]||['#7c3aed'])[0], '--c2': (GROUP_COLORS[i.product.group]||['#7c3aed','#ec4899'])[1] }}>
+                            {i.product.image && <img src={i.product.image} alt="" className="w-full h-full object-contain p-0.5" />}
+                          </div>
+                          <div className="flex-1 min-w-0 text-sm">
+                            <div className="truncate">{i.product.name}</div>
+                            <div className="text-xs text-white/50">{i.flavor ? i.flavor + ' · ' : ''}{i.qty} шт</div>
+                          </div>
+                          <div className="text-sm">{i.product.price ? (i.product.price * i.qty) + ' ₴' : '—'}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
+                      <span className="text-white/60">Разом:</span>
+                      <span className="font-display font-bold text-2xl grad-text">{total} ₴</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </aside>
+          </div>
+        </section>
+      );
+    }
+
+    /* ============================================================
+       13. ОСОБИСТИЙ КАБІНЕТ
+    ============================================================ */
+    function Account({ onNav }) {
+      const { currentUser, setSession, notify, orders: allOrders } = useApp();
+      if (!currentUser) return null;
+      const orders = allOrders.filter((o) => o.email === currentUser.email);
+
+      function logout() { setSession(null); notify('Ви вийшли з акаунту'); onNav('home'); }
+
+      return (
+        <section className="max-w-4xl mx-auto px-4 sm:px-6 py-14">
+          <div className="glass rounded-3xl p-7 mb-6 flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="w-16 h-16 rounded-2xl grad-btn flex items-center justify-center font-display font-extrabold text-2xl">{currentUser.email[0].toUpperCase()}</div>
+            <div className="flex-1">
+              <h2 className="font-display font-bold text-2xl">Особистий кабінет</h2>
+              <p className="text-white/50">{currentUser.email}</p>
+              <span className="inline-flex items-center gap-1.5 mt-2 text-xs text-emerald-300"><span className="w-2 h-2 rounded-full bg-emerald-400"></span>Оптовий партнер · акаунт активовано</span>
+            </div>
+            <button onClick={logout} className="px-5 py-2.5 rounded-xl glass hover:bg-red-500/10 hover:text-red-300 border border-white/10 transition text-sm font-medium">Вийти</button>
+          </div>
+
+          <h3 className="font-display font-bold text-xl mb-4">Історія замовлень</h3>
+          {orders.length === 0 ? (
+            <div className="glass rounded-3xl p-12 text-center text-white/50">
+              Ще немає замовлень.{' '}
+              <button onClick={() => onNav('catalog')} className="text-pink-300 hover:text-pink-200">Перейти до каталогу →</button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {orders.map((o) => (
+                <div key={o.id} className="glass rounded-2xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <div><span className="font-semibold">Замовлення {o.id}</span><span className="text-white/40 text-sm ml-3">{o.datetime || o.date}</span></div>
+                    <span className="font-display font-bold grad-text text-lg">{o.total} ₴</span>
+                  </div>
+                  <div className="text-sm text-white/60 space-y-1">
+                    {o.items.map((it, idx) => (
+                      <div key={idx} className="flex justify-between"><span>{it.name}{it.flavor ? ' · ' + it.flavor : ''} × {it.qty}</span><span>{it.price ? (it.price * it.qty) + ' ₴' : '—'}</span></div>
+                    ))}
+                  </div>
+                  {o.payment && <div className="text-xs text-white/40 mt-3 pt-3 border-t border-white/10">Оплата: {o.payment}{o.customer ? ' · ' + o.customer.city + ', НП ' + o.customer.np : ''}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    /* ============================================================
+       14. АДМІН-ПАНЕЛЬ (захищений вхід + керування)
+    ============================================================ */
+    function AdminLogin({ onSuccess, onClose }) {
+      const [login, setLogin] = useState('');
+      const [pass, setPass] = useState('');
+      const [err, setErr] = useState('');
+      function submit(e) {
+        e.preventDefault();
+        if (login === ADMIN_LOGIN && pass === ADMIN_PASSWORD) onSuccess();
+        else setErr('Невірний логін або пароль адміністратора');
+      }
+      const input = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm placeholder-white/40 focus:outline-none focus:border-amber-400/60 transition";
+      return (
+        <Modal onClose={onClose}>
+          <div className="text-center mb-6">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 mx-auto flex items-center justify-center font-bold text-xl mb-3">⚙</div>
+            <h2 className="font-display font-bold text-2xl">Вхід в адмін-панель</h2>
+            <p className="text-sm text-white/50 mt-1">Захищений доступ для адміністратора</p>
+          </div>
+          {err && <div className="mb-4 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2.5">{err}</div>}
+          <form onSubmit={submit} className="space-y-3">
+            <input className={input} placeholder="Логін адміна" value={login} onChange={(e) => setLogin(e.target.value)} />
+            <input className={input} type="password" placeholder="Пароль" value={pass} onChange={(e) => setPass(e.target.value)} />
+            <button className="w-full bg-gradient-to-r from-amber-400 to-pink-500 text-black font-semibold py-3 rounded-xl mt-2 hover:opacity-90 transition">Увійти</button>
+          </form>
+        </Modal>
+      );
+    }
+
+    // Форма товару (додавання/редагування)
+    function ProductForm({ initial, onSave, onCancel }) {
+      const empty = { name: '', volume: '30 мл', nicotine: '50 мг', group: 'Фруктові', rating: 4.5, isNew: false, description: '', price: '', image: '', flavors: [], newFlavors: [] };
+      const [f, setF] = useState(initial || empty);
+      const upd = (k, v) => setF((s) => ({ ...s, [k]: v }));
+      const input = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400/60";
+      return (
+        <Modal wide onClose={onCancel}>
+          <h2 className="font-display font-bold text-xl mb-5">{initial ? 'Редагувати товар' : 'Новий товар'}</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="text-xs text-white/50">Назва</label>
+              <input className={input} value={f.name} onChange={(e) => upd('name', e.target.value)} />
+            </div>
+            <div>
+              <label className="text-xs text-white/50">Об'єм</label>
+              <select className={input} value={f.volume} onChange={(e) => upd('volume', e.target.value)}>{VOLUMES.map((v) => <option key={v}>{v}</option>)}</select>
+            </div>
+            <div>
+              <label className="text-xs text-white/50">Міцність</label>
+              <select className={input} value={f.nicotine} onChange={(e) => upd('nicotine', e.target.value)}>{NICOTINES.map((v) => <option key={v}>{v}</option>)}</select>
+            </div>
+            <div>
+              <label className="text-xs text-white/50">Група смаку</label>
+              <select className={input} value={f.group} onChange={(e) => upd('group', e.target.value)}>{FLAVOR_GROUPS.map((v) => <option key={v}>{v}</option>)}</select>
+            </div>
+            <div>
+              <label className="text-xs text-white/50">Рейтинг (0–5)</label>
+              <input type="number" step="0.1" min="0" max="5" className={input} value={f.rating} onChange={(e) => upd('rating', parseFloat(e.target.value) || 0)} />
+            </div>
+            <div>
+              <label className="text-xs text-white/50">Ціна, ₴ (порожнє = «Уточнюйте»)</label>
+              <input type="number" className={input} value={f.price ?? ''} onChange={(e) => upd('price', e.target.value === '' ? '' : parseInt(e.target.value))} placeholder="напр. 220" />
+            </div>
+            <div className="flex items-center gap-2 pt-6">
+              <input id="isnew" type="checkbox" checked={f.isNew} onChange={(e) => upd('isNew', e.target.checked)} className="w-4 h-4 accent-pink-500" />
+              <label htmlFor="isnew" className="text-sm">Бейдж «Новинка»</label>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-white/50">URL фото (image)</label>
+              <input className={input} value={f.image || ''} onChange={(e) => upd('image', e.target.value)} placeholder="https://… .webp / .jpg / .png" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-white/50">Опис</label>
+              <textarea rows="3" className={input} value={f.description} onChange={(e) => upd('description', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-white/50">Смаки (через кому або з нового рядка)</label>
+              <textarea rows="3" className={input} value={(f.flavors || []).join(', ')}
+                onChange={(e) => upd('flavors', e.target.value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))}
+                placeholder="Кавун, Виноград, Мʼята…" />
+            </div>
+          </div>
+          <div className="flex gap-3 mt-6">
+            <button onClick={() => onSave({ ...f, price: f.price === '' ? null : f.price })} className="flex-1 grad-btn py-3 rounded-xl font-semibold">Зберегти</button>
+            <button onClick={onCancel} className="px-6 py-3 rounded-xl glass">Скасувати</button>
+          </div>
+        </Modal>
+      );
+    }
+
+    function AdminPanel({ onExit }) {
+      const { products, setProducts, users, notify, orders, unreadOrders, markOrdersRead } = useApp();
+      const [tab, setTab] = useState(unreadOrders > 0 ? 'orders' : 'prices'); // prices | products | users | orders
+      const [editing, setEditing] = useState(null); // product or 'new'
+      const [priceDraft, setPriceDraft] = useState({}); // {id: value}
+
+      const ordersByEmail = (email) => orders.filter((o) => o.email === email).length;
+
+      // Поки адмін на вкладці «Замовлення» — позначки «Нове» лишаються видимими;
+      // знімаємо їх (позначаємо прочитаними), коли він іде з вкладки або виходить.
+      useEffect(() => {
+        if (tab !== 'orders') return;
+        return () => markOrdersRead();
+      }, [tab]);
+
+      // Зберегти ціну окремого товару
+      function savePrice(id) {
+        const raw = priceDraft[id];
+        const val = raw === '' || raw == null ? null : parseInt(raw);
+        setProducts((list) => list.map((p) => p.id === id ? { ...p, price: val } : p));
+        notify('Ціну збережено', 'success');
+      }
+
+      function saveProduct(data) {
+        if (editing === 'new') {
+          const nextId = Math.max(0, ...products.map((p) => p.id)) + 1;
+          setProducts((list) => [{ ...data, id: nextId }, ...list]);
+          notify('Товар додано', 'success');
+        } else {
+          setProducts((list) => list.map((p) => p.id === editing.id ? { ...p, ...data } : p));
+          notify('Товар оновлено', 'success');
+        }
+        setEditing(null);
+      }
+      function delProduct(id) {
+        setProducts((list) => list.filter((p) => p.id !== id));
+        notify('Товар видалено');
+      }
+
+      const Tab = ({ id, children }) => (
+        <button onClick={() => setTab(id)}
+          className={"px-4 py-2.5 rounded-xl text-sm font-medium transition " + (tab === id ? 'grad-btn shadow' : 'glass hover:bg-white/10 text-white/60')}>
+          {children}
+        </button>
+      );
+
+      return (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="font-display font-extrabold text-3xl flex items-center gap-3">⚙ Адмін-панель</h2>
+              <p className="text-white/50 mt-1">Замовлення, товари, ціни та користувачі</p>
+            </div>
+            <button onClick={onExit} className="px-5 py-2.5 rounded-xl glass hover:bg-red-500/10 hover:text-red-300 transition text-sm self-start">Вийти з адмінки</button>
+          </div>
+
+          {/* Сповіщення про нові замовлення */}
+          {unreadOrders > 0 && tab !== 'orders' && (
+            <button onClick={() => setTab('orders')}
+              className="w-full mb-5 flex items-center gap-3 text-left rounded-2xl px-5 py-4 bg-gradient-to-r from-pink-500/20 to-amber-400/20 border border-pink-400/40 hover:from-pink-500/30 transition">
+              <span className="text-2xl">🔔</span>
+              <span>
+                <span className="font-display font-bold">Нове замовлення!</span>
+                <span className="text-white/70 text-sm ml-2">Нових замовлень: {unreadOrders}. Натисніть, щоб переглянути.</span>
+              </span>
+            </button>
+          )}
+
+          <div className="flex flex-wrap gap-2 mb-6">
+            <Tab id="orders">
+              🔔 Замовлення ({orders.length}){unreadOrders > 0 && <span className="ml-1.5 bg-pink-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{unreadOrders} нових</span>}
+            </Tab>
+            <Tab id="prices">💰 Ціни ({products.length})</Tab>
+            <Tab id="products">📦 Товари</Tab>
+            <Tab id="users">👥 Користувачі ({users.length})</Tab>
+          </div>
+
+          {/* ── ЗАМОВЛЕННЯ ── */}
+          {tab === 'orders' && (
+            <div>
+              {orders.length === 0 ? (
+                <div className="glass rounded-3xl p-12 text-center text-white/50">Поки що немає замовлень.</div>
+              ) : (
+                <div className="space-y-4">
+                  {orders.map((o) => {
+                    const c = o.customer || {};
+                    return (
+                      <div key={o.id} className={"glass rounded-2xl p-5 " + (!o.read ? 'border border-pink-400/40' : '')}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                          <div className="flex items-center gap-3">
+                            <span className="font-display font-bold text-lg">Замовлення {o.id}</span>
+                            {!o.read && <Badge>Нове</Badge>}
+                          </div>
+                          <div className="text-sm text-white/40">{o.datetime || o.date}</div>
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-4 text-sm">
+                          <div className="space-y-1">
+                            <div className="text-white/40 text-xs uppercase mb-1">Отримувач</div>
+                            <div><span className="text-white/50">ПІБ:</span> {[c.lastName, c.firstName, c.middleName].filter(Boolean).join(' ')}</div>
+                            <div><span className="text-white/50">Місто:</span> {c.city}, обл. {c.region}</div>
+                            <div><span className="text-white/50">Нова Пошта:</span> {c.np}</div>
+                            <div><span className="text-white/50">Телефон:</span> {c.phone}</div>
+                            <div><span className="text-white/50">Telegram:</span> {c.telegram || '—'}</div>
+                            <div><span className="text-white/50">Оплата:</span> {o.payment}</div>
+                            <div><span className="text-white/50">Акаунт:</span> {o.email}</div>
+                          </div>
+                          <div>
+                            <div className="text-white/40 text-xs uppercase mb-1">Товари</div>
+                            <div className="space-y-1">
+                              {o.items.map((it, idx) => (
+                                <div key={idx} className="flex justify-between gap-2">
+                                  <span>{it.name}{it.flavor ? ' · ' + it.flavor : ''} × {it.qty}</span>
+                                  <span className="text-white/60 whitespace-nowrap">{it.price ? (it.price * it.qty) + ' ₴' : '—'}</span>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="flex justify-between mt-3 pt-3 border-t border-white/10">
+                              <span className="text-white/60">Разом:</span>
+                              <span className="font-display font-bold text-lg grad-text">{o.total} ₴</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── ЦІНИ ── */}
+          {tab === 'prices' && (
+            <div className="glass rounded-3xl p-2 sm:p-4 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-white/40 text-xs uppercase">
+                    <th className="p-3">Товар</th><th className="p-3 hidden sm:table-cell">Об'єм</th><th className="p-3 hidden sm:table-cell">Міцність</th>
+                    <th className="p-3">Ціна, ₴</th><th className="p-3"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((p) => (
+                    <tr key={p.id} className="border-t border-white/5 hover:bg-white/[0.03]">
+                      <td className="p-3 font-medium">{p.name}</td>
+                      <td className="p-3 hidden sm:table-cell text-white/50">{p.volume}</td>
+                      <td className="p-3 hidden sm:table-cell text-white/50">{p.nicotine}</td>
+                      <td className="p-3">
+                        <input type="number" placeholder={p.price == null ? 'не задано' : ''}
+                          defaultValue={p.price ?? ''} onChange={(e) => setPriceDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+                          className="w-28 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 focus:outline-none focus:border-amber-400/60" />
+                      </td>
+                      <td className="p-3">
+                        <button onClick={() => savePrice(p.id)} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-pink-500 text-black text-xs font-semibold">Зберегти</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* ── ТОВАРИ (CRUD) ── */}
+          {tab === 'products' && (
+            <div>
+              <button onClick={() => setEditing('new')} className="mb-4 grad-btn px-5 py-2.5 rounded-xl font-semibold">+ Додати товар</button>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {products.map((p) => (
+                  <div key={p.id} className="glass rounded-2xl p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-medium text-sm">{p.name}</div>
+                      {p.isNew && <Badge>Нов</Badge>}
+                    </div>
+                    <div className="text-xs text-white/50 mt-1">{p.volume} · {p.nicotine} · {p.group}</div>
+                    <div className="text-xs text-white/40 mt-1">Ціна: {p.price == null ? '— (Уточнюйте)' : p.price + ' ₴'}</div>
+                    <div className="flex gap-2 mt-3">
+                      <button onClick={() => setEditing(p)} className="flex-1 py-2 rounded-lg glass text-xs hover:bg-white/10">Редагувати</button>
+                      <button onClick={() => delProduct(p.id)} className="px-3 py-2 rounded-lg bg-red-500/15 text-red-300 text-xs hover:bg-red-500/25">Видалити</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── КОРИСТУВАЧІ ── */}
+          {tab === 'users' && (
+            <div className="glass rounded-3xl p-2 sm:p-4 overflow-x-auto">
+              {users.length === 0 ? <p className="p-8 text-center text-white/50">Ще немає зареєстрованих користувачів.</p> : (
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left text-white/40 text-xs uppercase"><th className="p-3">Email</th><th className="p-3">Статус</th><th className="p-3">Замовлень</th></tr></thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u.email} className="border-t border-white/5">
+                        <td className="p-3 font-medium">{u.email}</td>
+                        <td className="p-3">{u.verified ? <span className="text-emerald-300">✓ активний</span> : <span className="text-amber-300">очікує підтвердження</span>}</td>
+                        <td className="p-3 text-white/50">{ordersByEmail(u.email)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {editing && <ProductForm initial={editing === 'new' ? null : editing} onSave={saveProduct} onCancel={() => setEditing(null)} />}
+        </section>
+      );
+    }
+
+    /* ============================================================
+       15. ФУТЕР
+    ============================================================ */
+    function Footer({ openAuth }) {
+      return (
+        <footer className="border-t border-white/10 mt-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
+            <div>
+              <div className="flex items-center gap-2.5 mb-4">
+                <div className="w-9 h-9 rounded-xl grad-btn flex items-center justify-center font-display font-extrabold">B</div>
+                <span className="font-display font-extrabold text-lg">Blume<span className="grad-text">Smoke</span></span>
+              </div>
+              <p className="text-sm text-white/50 leading-relaxed">Оптові поставки рідин Chaser по Україні. Преміальні смаки для POD-систем за оптовими цінами.</p>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">Контакти</h4>
+              <ul className="space-y-2 text-sm text-white/50">
+                <li>📞 +380 (00) 000-00-00</li>
+                <li>✉ wholesale@blumesmoke.ua</li>
+                <li>📍 Україна, доставка по всій країні</li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">Умови опту</h4>
+              <ul className="space-y-2 text-sm text-white/50">
+                <li>Мінімальне замовлення — від 4500 ₴</li>
+                <li>Ціни доступні після реєстрації</li>
+                <li>Гнучкі знижки за обсяг</li>
+                <li><button onClick={openAuth} className="text-pink-300 hover:text-pink-200">Стати партнером →</button></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-4">Доставка та соцмережі</h4>
+              <ul className="space-y-2 text-sm text-white/50 mb-4">
+                <li>🚚 Нова Пошта по всій Україні</li>
+                <li>📦 Відправка в день оплати</li>
+              </ul>
+              <div className="flex gap-2">
+                {['TG','IG','FB','VB'].map((s) => (
+                  <a key={s} href="#" className="w-9 h-9 rounded-xl glass flex items-center justify-center text-xs font-semibold hover:bg-white/10 transition">{s}</a>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="border-t border-white/10 py-6 text-center text-xs text-white/30">
+            © 2026 Blume Smoke · Оптовий продаж. 18+. Продукція містить нікотин. · Прототип
+          </div>
+        </footer>
+      );
+    }
+
+    /* ============================================================
+       16. TOAST
+    ============================================================ */
+    function Toast() {
+      const { toast } = useApp();
+      if (!toast) return null;
+      const tones = { success: 'border-emerald-400/40 text-emerald-200', info: 'border-white/20 text-white/80', error: 'border-red-400/40 text-red-200' };
+      return (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] rise">
+          <div className={"glass-strong px-5 py-3 rounded-2xl border shadow-2xl text-sm font-medium " + (tones[toast.type] || tones.info)}>{toast.msg}</div>
+        </div>
+      );
+    }
+
+    /* ============================================================
+       17. КОРЕНЕВИЙ КОМПОНЕНТ
+    ============================================================ */
+    function Site() {
+      const { adminMode, setAdminMode } = useApp();
+      const [view, setView] = useState('home'); // home | catalog | account | product
+      const [query, setQuery] = useState('');
+      const [selected, setSelected] = useState(null); // обрана лінійка для сторінки товару
+      const [authMode, setAuthMode] = useState(null); // null | 'login' | 'register'
+      const [showCart, setShowCart] = useState(false);
+      const [showAdminLogin, setShowAdminLogin] = useState(false);
+
+      // Відкрити сторінку лінійки з вибором смаку
+      function openProduct(p) { setSelected(p); setView('product'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+      // Навігація з прокруткою наверх; для каталогу — скрол до секції
+      function nav(v) {
+        setView(v);
+        if (v === 'catalog') {
+          setTimeout(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }), 60);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+
+      function goAdmin() {
+        if (adminMode) return; // вже в адмінці
+        setShowAdminLogin(true);
+      }
+
+      // Прибрати #admin з адреси, не перезавантажуючи сторінку
+      function clearAdminHash() {
+        if (window.location.hash) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      }
+
+      // Прихований вхід в адмінку: відкривається лише за адресою з #admin
+      // (напр. сайт.../index.html#admin). Кнопки «Адмін» на сайті немає.
+      useEffect(() => {
+        const checkHash = () => {
+          if (window.location.hash.toLowerCase() === '#admin') {
+            if (!adminMode) setShowAdminLogin(true);
+          }
+        };
+        checkHash();
+        window.addEventListener('hashchange', checkHash);
+        return () => window.removeEventListener('hashchange', checkHash);
+      }, [adminMode]);
+
+      const openAuth = () => setAuthMode('login');
+      const openPartner = () => setAuthMode('register');
+
+      // Якщо адмін увійшов — показуємо тільки адмін-панель
+      if (adminMode) {
+        return (
+          <div className="min-h-screen smoke-bg">
+            <Header onNav={nav} query={query} setQuery={setQuery} openAuth={openAuth} openCart={() => setShowCart(true)} goAdmin={goAdmin} />
+            <AdminPanel onExit={() => { clearAdminHash(); setAdminMode(false); }} />
+            <Toast />
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen smoke-bg flex flex-col">
+          <Header onNav={nav} query={query} setQuery={setQuery} openAuth={openAuth} openCart={() => setShowCart(true)} goAdmin={goAdmin} />
+
+          <main className="flex-1">
+            {view === 'home' && (
+              <>
+                <Hero onCatalog={() => nav('catalog')} onPartner={openPartner} />
+                <Catalog query={query} openAuth={openAuth} onOpen={openProduct} />
+              </>
+            )}
+            {view === 'catalog' && <Catalog query={query} openAuth={openAuth} onOpen={openProduct} />}
+            {view === 'product' && selected && <ProductDetail product={selected} openAuth={openAuth} onBack={() => nav('catalog')} />}
+            {view === 'checkout' && <Checkout onBack={() => nav('catalog')} onDone={() => nav('account')} />}
+            {view === 'account' && <Account onNav={nav} />}
+          </main>
+
+          <Footer openAuth={openPartner} />
+
+          {/* Модалки */}
+          {authMode && <AuthModal initialMode={authMode} onClose={() => setAuthMode(null)} />}
+          {showCart && <CartModal onClose={() => setShowCart(false)} onCheckout={() => { setShowCart(false); setView('checkout'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+          {showAdminLogin && <AdminLogin onSuccess={() => { clearAdminHash(); setAdminMode(true); setShowAdminLogin(false); }} onClose={() => { clearAdminHash(); setShowAdminLogin(false); }} />}
+          <Toast />
+        </div>
+      );
+    }
+
+    /* ============================================================
+       18. МОНТУВАННЯ
+    ============================================================ */
+    function Root() {
+      return (
+        <AppProvider>
+          <Site />
+        </AppProvider>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+  </script>
+</body>
+</html>
